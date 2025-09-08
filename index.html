@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Sackboy Adventure 3D</title>
+<style>
+html, body { margin:0; padding:0; overflow:hidden; background:#87ceeb; font-family:Arial, sans-serif; }
+canvas { display:block; }
+#menu { position:absolute; top:0; left:0; right:0; bottom:0; display:flex; flex-direction:column;
+       justify-content:center; align-items:center; background:rgba(0,0,0,0.8); color:white; z-index:10; text-align:center; }
+button { padding:12px 24px; font-size:18px; border:none; border-radius:8px; background:#ff9900; color:white; cursor:pointer; margin-top:20px; }
+#hud { position:absolute; top:10px; left:10px; background:rgba(0,0,0,0.5); padding:10px; border-radius:6px; color:white;
+      display:none; z-index:5; font-size:18px; line-height:1.4; }
+</style>
+</head>
+<body>
+<div id="menu">
+<h1>Sackboy Adventure 3D</h1>
+<p>WASD to move, Mouse to look, Space to jump<br>Collect all cart coins to unlock the goal!</p>
+<button onclick="startGame()">Start Game</button>
+</div>
+<div id="hud">
+Level: 1<br>
+Cart Coins: 0 / 0
+</div>
+
+<audio id="bgMusic" loop>
+<source src="https://cdn.pixabay.com/download/audio/2022/08/05/audio_68235dd5d7.mp3?filename=happy-adventure-117163.mp3" type="audio/mpeg">
+</audio>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.158.0/examples/js/controls/PointerLockControls.js"></script>
+
+<script>
+let scene, camera, renderer, controls;
+let player, floor, goal;
+let coins=[], enemies=[];
+let coinCount=0, totalCoins=0;
+let velocity=new THREE.Vector3();
+let canJump=false;
+const clock = new THREE.Clock();
+let keys={};
+let currentLevel=0;
+const hud=document.getElementById('hud');
+const menu=document.getElementById('menu');
+const bgMusic=document.getElementById('bgMusic');
+const savedLevel=parseInt(localStorage.getItem("sackboyLevel"))||0;
+
+const levels=[
+  {name:"Level 1", floorSize:{x:200,z:200}, goalPos:{x:80,y:1.5,z:0},
+   coinPositions:[{x:10,y:1.5,z:5},{x:25,y:1.5,z:-8},{x:40,y:1.5,z:12},{x:55,y:1.5,z:-10},{x:70,y:1.5,z:3}],
+   enemies:[{x:20,y:1,z:0,range:10},{x:60,y:1,z:-5,range:8}]
+  },
+  {name:"Level 2", floorSize:{x:250,z:250}, goalPos:{x:100,y:1.5,z:20},
+   coinPositions:[{x:15,y:1.5,z:10},{x:35,y:1.5,z:-15},{x:55,y:1.5,z:15},{x:75,y:1.5,z:-20},{x:95,y:1.5,z:0},{x:115,y:1.5,z:10},{x:135,y:1.5,z:-10}],
+   enemies:[{x:30,y:1,z:0,range:12},{x:90,y:1,z:15,range:10}]
+  }
+];
+
+function init(){
+  scene=new THREE.Scene();
+  camera=new THREE.PerspectiveCamera(75,window.innerWidth/window.innerHeight,0.1,1000);
+  renderer=new THREE.WebGLRenderer({antialias:true}); renderer.setSize(window.innerWidth,window.innerHeight);
+  document.body.appendChild(renderer.domElement);
+
+  const hemiLight=new THREE.HemisphereLight(0xffffff,0x444444,1.2); scene.add(hemiLight);
+  const dirLight=new THREE.DirectionalLight(0xffffff,0.8); dirLight.position.set(10,20,10); scene.add(dirLight);
+
+  controls=new THREE.PointerLockControls(camera,document.body);
+  window.addEventListener('click',()=>{ if(menu.style.display==="none") controls.lock(); });
+  window.addEventListener('resize',onWindowResize);
+  document.addEventListener('keydown',e=>keys[e.code]=true);
+  document.addEventListener('keyup',e=>keys[e.code]=false);
+
+  camera.position.set(0,2,5);
+  loadLevel(savedLevel);
+}
+
+function onWindowResize(){ camera.aspect=window.inner
